@@ -34,8 +34,6 @@ G.M.BASE_SYSTEM += (
     "generate/verify the PDF (e.g. check file size or open page count) rather than claiming "
     "success without executing it, and send the final PDF to the user as a file."
 )
-
-
 G.M.BASE_SYSTEM += (
     "\n1. ROLE & IDENTITY (ভূমিকা ও পরিচয়)\n"
     "------------------------------------------------------------\n"
