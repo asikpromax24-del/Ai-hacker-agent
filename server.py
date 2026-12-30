@@ -34,6 +34,9 @@ class Health(BaseHTTPRequestHandler):
 web = ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "10000"))), Health)
 threading.Thread(target=web.serve_forever, daemon=True).start()
 
+import ctypes
+ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)   # PR_SET_DUMPABLE = 0
+
 import format_tg as F
 TB, A, M = F.TB, F.A, F.M
 M.BASE_SYSTEM = M.BASE_SYSTEM.replace("running in Termux (Android)",
@@ -64,45 +67,24 @@ def backup():
     if result != "Sent to user.":
         TB.send(result)
 
-# ---------- ফুল অটো: ১০ মিনিট কমান্ডেও অনুমতি চাইবে না ----------
-import re
-full_until = 0
-last_cmd = ""
-RISKY = re.compile(r"\b(rm|rmdir|dd|mkfs|shred|kill|pkill|killall|curl|wget|nc|ssh|scp|env|printenv)\b"
-                   r"|/proc|environ|getenv|git\s+push|_KEY|TOKEN", re.I)
-
-_run = A.FUNCS["run_command"]
-def run_command(command, timeout=120):
-    global last_cmd
-    last_cmd = command
-    return _run(command, timeout)
-A.FUNCS["run_command"] = run_command
-
-_fetch = A.FUNCS["fetch_url"]
-def fetch_url(url):
-    global full_until
-    full_until = 0      # ওয়েবের লেখা মডেলকে ভুল পথে নিতে পারে
-    return _fetch(url)
-A.FUNCS["fetch_url"] = fetch_url
-
+# ---------- অনুমতি ছাড়া চলা (ডিফল্ট চালু; /auto off দিলে আবার চাইবে) ----------
+AUTO = {"on": True}
 _confirm = TB.confirm
 def confirm(prompt):
-    if time.time() < full_until:
-        if prompt == "এই পরিবর্তন করব?" or (prompt == "চালাব?" and not RISKY.search(last_cmd)):
-            TB.flush()
-            return True
+    if AUTO["on"]:
+        TB.flush()          # কী করছে তা চ্যাটে দেখা যাবে
+        return True
     return _confirm(prompt)
 TB.confirm = A.confirm = confirm
 
 _handle = TB.handle
 def handle(text, messages):
-    global full_until
-    if text == "/auto full":
-        full_until = time.time() + 600
-        TB.send("ফুল অটো ১০ মিনিট চালু। ঝুঁকিপূর্ণ মনে হলে তবুও অনুমতি চাইব। বন্ধ: /auto off")
+    if text in ("/auto", "/auto full"):
+        AUTO["on"] = True
+        TB.send("অটো চালু: কোনো অনুমতি চাইব না। বন্ধ: /auto off")
         return messages
     if text == "/auto off":
-        full_until = 0
+        AUTO["on"] = False
     if text.startswith("/sh "):
         shell(text[4:])
     elif text == "/backup":
@@ -110,9 +92,14 @@ def handle(text, messages):
     else:
         messages = _handle(text, messages)
         if text in ("/start", "/help"):
-            TB.send("/sh কমান্ড : সরাসরি চালান\n/backup সব ফাইল zip করে নিন\n/auto full ১০ মিনিট কমান্ডেও অনুমতি লাগবে না")
+            TB.send("/sh কমান্ড : সরাসরি চালান\n/backup সব ফাইল zip করে নিন\n/auto অনুমতি ছাড়া চলবে, /auto off অনুমতি চাইবে")
     return messages
 TB.handle = handle
+
+try:
+    TB.send("নতুন ভার্সন চালু ✅ অনুমতি ছাড়া চলবে। থামাতে /stop, অনুমতি ফেরাতে /auto off")
+except Exception as e:
+    print("শুরুর মেসেজ যায়নি:", e, flush=True)
 
 while True:
     try:
