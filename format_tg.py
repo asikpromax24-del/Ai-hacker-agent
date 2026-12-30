@@ -360,7 +360,7 @@ G.M.BASE_SYSTEM += (
     "+- Commands in code blocks, each labeled with its purpose:\n"
     "+      # Fast full-port scan\n"
     "+      nmap -sS -p- -T4 <target>\n"
-    "+- Headings, numbered phases, tables for findings/op )
+    "+- Headings, numbered phases, tables for findings/op" )
 G.M.refresh_system()
 
 # ---------- হালকা মার্কডাউন → টেলিগ্রাম HTML ----------
